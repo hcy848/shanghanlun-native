@@ -39,6 +39,16 @@ private final class StudyController: UIViewController, WKNavigationDelegate, WKS
         content.add(self, name: "shareBackup")
         content.add(self, name: "studyTheme")
 
+        // iOS 26+ (含 iOS 27) 启用液态玻璃；18 及以下不注入，保持原样
+        let major = Int(UIDevice.current.systemVersion.split(separator: ".").first ?? "") ?? 0
+        if major >= 26 {
+            content.addUserScript(WKUserScript(
+                source: "(function(){var d=document.documentElement;if(d)d.classList.add('liquid-glass');})();",
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            ))
+        }
+
         if let saved = defaults.string(forKey: storageKey),
            let literal = try? JSONEncoder().encode(saved),
            let string = String(data: literal, encoding: .utf8) {
