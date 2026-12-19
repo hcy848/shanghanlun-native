@@ -37,6 +37,7 @@ private final class NativeGlassDock: UIView {
         self.onTap = onTap
         let glass = UIGlassEffect(style: .regular)
         glass.isInteractive = true
+        glass.tintColor = UIColor(red: 0.96, green: 0.94, blue: 0.88, alpha: 0.55)
         self.effectView = UIVisualEffectView(effect: glass)
         super.init(frame: .zero)
 
@@ -196,9 +197,11 @@ private final class StudyController: UIViewController, WKNavigationDelegate, WKS
         // iOS 26+ 由原生 UIGlassEffect 浮层接管 Dock；18 及以下不注入，保持原样
         let major = Int(UIDevice.current.systemVersion.split(separator: ".").first ?? "") ?? 0
         if major >= 26 {
+            // 用 atDocumentEnd，此时 <html> 一定存在；并做多重兜底确保 class 命中
+            let inject = "(function(){function apply(){var d=document.documentElement;if(d){d.classList.add('native-dock');d.classList.add('liquid-glass');return true;}return false;}if(!apply()){document.addEventListener('DOMContentLoaded',apply);}setTimeout(apply,0);setTimeout(apply,120);setTimeout(apply,600);})();"
             content.addUserScript(WKUserScript(
-                source: "(function(){var d=document.documentElement;if(d){d.classList.add('native-dock');d.classList.add('liquid-glass');}})();",
-                injectionTime: .atDocumentStart,
+                source: inject,
+                injectionTime: .atDocumentEnd,
                 forMainFrameOnly: true
             ))
         }
@@ -258,6 +261,34 @@ private final class StudyController: UIViewController, WKNavigationDelegate, WKS
         dock.setPage("home")
         dock.setDark(nightMode)
         glassDock = dock
+        showNativeGlassBadge(above: dock)
+    }
+
+    /// 自证：原生玻璃浮层成功创建后，短暂显示提示，便于确认原生层已生效
+    @available(iOS 26.0, *)
+    private func showNativeGlassBadge(above dock: UIView) {
+        let badge = UILabel()
+        badge.text = "✓ 原生液态玻璃已启用"
+        badge.font = .systemFont(ofSize: 12, weight: .semibold)
+        badge.textColor = .white
+        badge.textAlignment = .center
+        badge.backgroundColor = UIColor(red: 0.647, green: 0.298, blue: 0.231, alpha: 0.92)
+        badge.layer.cornerRadius = 14
+        badge.layer.masksToBounds = true
+        badge.translatesAutoresizingMaskIntoConstraints = false
+        badge.alpha = 0
+        view.addSubview(badge)
+        NSLayoutConstraint.activate([
+            badge.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            badge.bottomAnchor.constraint(equalTo: dock.topAnchor, constant: -8),
+            badge.widthAnchor.constraint(equalToConstant: 190),
+            badge.heightAnchor.constraint(equalToConstant: 30)
+        ])
+        UIView.animate(withDuration: 0.25, animations: { badge.alpha = 1 }) { _ in
+            UIView.animate(withDuration: 0.5, delay: 2.5, animations: { badge.alpha = 0 }) { _ in
+                badge.removeFromSuperview()
+            }
+        }
     }
 
     private func applyTheme(dark: Bool) {
