@@ -173,8 +173,8 @@ private final class StudyController: UIViewController, WKNavigationDelegate, WKS
     private let maxBackupBytes = 10_000_000
     private lazy var defaults = UserDefaults.standard
     private var nightMode = false
-    @available(iOS 26.0, *)
-    private var glassDock: NativeGlassDock?
+    // 存为 UIView? 避免存储属性被 @available 标记（Swift 禁止 potentially-unavailable 存储属性）
+    private var glassDock: UIView?
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
         nightMode ? .lightContent : .darkContent
@@ -266,7 +266,7 @@ private final class StudyController: UIViewController, WKNavigationDelegate, WKS
             ? UIColor(red: 28 / 255, green: 37 / 255, blue: 34 / 255, alpha: 1)
             : UIColor(red: 247 / 255, green: 244 / 255, blue: 235 / 255, alpha: 1)
         if #available(iOS 26.0, *) {
-            glassDock?.setDark(dark)
+            (glassDock as? NativeGlassDock)?.setDark(dark)
         }
         setNeedsStatusBarAppearanceUpdate()
     }
@@ -312,7 +312,7 @@ private final class StudyController: UIViewController, WKNavigationDelegate, WKS
             shareBackup(body)
         case "dockState":
             if #available(iOS 26.0, *) {
-                glassDock?.setPage(body)
+                (glassDock as? NativeGlassDock)?.setPage(body)
             }
         default:
             break
