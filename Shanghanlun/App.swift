@@ -17,11 +17,164 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 }
 
+private struct DockItem {
+    let title: String
+    let symbol: String
+    let js: String
+    let solid: Bool
+    let active: Bool
+}
+
+@available(iOS 26.0, *)
+private final class NativeGlassDock: UIView {
+    private let effectView: UIVisualEffectView
+    private let stack = UIStackView()
+    private let onTap: (String) -> Void
+    private var items: [DockItem] = []
+    private var dark = false
+
+    init(onTap: @escaping (String) -> Void) {
+        self.onTap = onTap
+        let glass = UIGlassEffect(style: .regular)
+        glass.isInteractive = true
+        self.effectView = UIVisualEffectView(effect: glass)
+        super.init(frame: .zero)
+
+        translatesAutoresizingMaskIntoConstraints = false
+        layer.cornerRadius = 26
+        layer.masksToBounds = false
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.16
+        layer.shadowRadius = 18
+        layer.shadowOffset = CGSize(width: 0, height: 6)
+
+        effectView.translatesAutoresizingMaskIntoConstraints = false
+        effectView.layer.cornerRadius = 26
+        effectView.layer.masksToBounds = true
+        effectView.layer.borderWidth = 0.5
+        effectView.layer.borderColor = UIColor.white.withAlphaComponent(0.35).cgColor
+        addSubview(effectView)
+        NSLayoutConstraint.activate([
+            effectView.leadingAnchor.constraint(equalTo: leadingAnchor),
+            effectView.trailingAnchor.constraint(equalTo: trailingAnchor),
+            effectView.topAnchor.constraint(equalTo: topAnchor),
+            effectView.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ])
+
+        stack.axis = .horizontal
+        stack.distribution = .fillEqually
+        stack.alignment = .center
+        stack.spacing = 4
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        effectView.contentView.addSubview(stack)
+        let pad: CGFloat = 8
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: effectView.contentView.leadingAnchor, constant: pad),
+            stack.trailingAnchor.constraint(equalTo: effectView.contentView.trailingAnchor, constant: -pad),
+            stack.topAnchor.constraint(equalTo: effectView.contentView.topAnchor, constant: pad),
+            stack.bottomAnchor.constraint(equalTo: effectView.contentView.bottomAnchor, constant: -pad)
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func setDark(_ dark: Bool) {
+        self.dark = dark
+        overrideUserInterfaceStyle = dark ? .dark : .light
+        render()
+    }
+
+    func setPage(_ page: String) {
+        let resolved: [DockItem]
+        switch page {
+        case "practice":
+            resolved = [
+                DockItem(title: "首页", symbol: "house", js: "document.querySelector('#dock-home-button')?.click()", solid: false, active: false),
+                DockItem(title: "上一题", symbol: "chevron.left", js: "document.querySelector('#previous')?.click()", solid: false, active: false),
+                DockItem(title: "下一题", symbol: "chevron.right", js: "document.querySelector('#next')?.click()", solid: true, active: false)
+            ]
+        case "memory":
+            resolved = [
+                DockItem(title: "首页", symbol: "house", js: "document.querySelector('#dock-memory button[data-page=\"home\"]')?.click()", solid: false, active: false),
+                DockItem(title: "上一张", symbol: "chevron.left", js: "document.querySelector('#memory-prev')?.click()", solid: false, active: false),
+                DockItem(title: "下一张", symbol: "chevron.right", js: "document.querySelector('#memory-next')?.click()", solid: true, active: false)
+            ]
+        case "exam-paper":
+            resolved = [
+                DockItem(title: "组卷", symbol: "doc.badge.plus", js: "document.querySelector('#dock-exam button[data-page=\"exam-setup\"]')?.click()", solid: false, active: false),
+                DockItem(title: "上一题", symbol: "chevron.left", js: "document.querySelector('#exam-prev')?.click()", solid: false, active: false),
+                DockItem(title: "下一题", symbol: "chevron.right", js: "document.querySelector('#exam-next')?.click()", solid: false, active: false),
+                DockItem(title: "交卷", symbol: "checkmark.circle", js: "document.querySelector('#exam-submit')?.click()", solid: true, active: false)
+            ]
+        default:
+            let activeTab: String
+            switch page {
+            case "wrongbook": activeTab = "wrongbook"
+            case "stats-page": activeTab = "stats-page"
+            case "exam-setup": activeTab = "exam-setup"
+            default: activeTab = "home"
+            }
+            resolved = [
+                DockItem(title: "刷题", symbol: "bolt.circle", js: "document.querySelector('#dock-tabs button[data-tab=\"practice\"]')?.click()", solid: false, active: activeTab == "home"),
+                DockItem(title: "背诵", symbol: "rectangle.stack", js: "document.querySelector('#dock-tabs button[data-page=\"memory\"]')?.click()", solid: false, active: activeTab == "memory"),
+                DockItem(title: "组卷", symbol: "doc.badge.plus", js: "document.querySelector('#dock-tabs button[data-page=\"exam-setup\"]')?.click()", solid: false, active: activeTab == "exam-setup"),
+                DockItem(title: "错题", symbol: "bookmark", js: "document.querySelector('#dock-tabs button[data-page=\"wrongbook\"]')?.click()", solid: false, active: activeTab == "wrongbook"),
+                DockItem(title: "统计", symbol: "chart.bar", js: "document.querySelector('#dock-tabs button[data-page=\"stats-page\"]')?.click()", solid: false, active: activeTab == "stats-page")
+            ]
+        }
+        self.items = resolved
+        render()
+    }
+
+    private func render() {
+        for sub in stack.arrangedSubviews {
+            stack.removeArrangedSubview(sub)
+            sub.removeFromSuperview()
+        }
+        for (index, item) in items.enumerated() {
+            let button = UIButton(type: .system)
+            button.tag = index
+            var config = UIButton.Configuration.plain()
+            config.image = UIImage(systemName: item.symbol)
+            config.title = item.title
+            config.imagePadding = 5
+            config.imagePlacement = .top
+            config.contentInsets = NSDirectionalEdgeInsets(top: 6, leading: 2, bottom: 6, trailing: 2)
+            config.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+                var out = incoming
+                out.font = .systemFont(ofSize: 11, weight: .semibold)
+                return out
+            }
+            if item.solid {
+                config.background.backgroundColor = UIColor(red: 0.647, green: 0.298, blue: 0.231, alpha: 1.0)
+                config.baseForegroundColor = .white
+            } else if item.active {
+                config.background.backgroundColor = UIColor.white.withAlphaComponent(dark ? 0.16 : 0.55)
+                config.baseForegroundColor = dark ? .white : UIColor(red: 0.15, green: 0.20, blue: 0.18, alpha: 1)
+            } else {
+                config.background.backgroundColor = .clear
+                config.baseForegroundColor = dark ? UIColor.white.withAlphaComponent(0.85) : UIColor(red: 0.15, green: 0.20, blue: 0.18, alpha: 1)
+            }
+            config.background.cornerRadius = 12
+            button.configuration = config
+            button.addTarget(self, action: #selector(tapped(_:)), for: .touchUpInside)
+            stack.addArrangedSubview(button)
+        }
+    }
+
+    @objc private func tapped(_ sender: UIButton) {
+        guard sender.tag < items.count else { return }
+        onTap(items[sender.tag].js)
+    }
+}
+
 private final class StudyController: UIViewController, WKNavigationDelegate, WKScriptMessageHandler {
     private let storageKey = "ShanghanlunRound3StudyStateV1"
     private let maxBackupBytes = 10_000_000
     private lazy var defaults = UserDefaults.standard
     private var nightMode = false
+    @available(iOS 26.0, *)
+    private var glassDock: NativeGlassDock?
 
     override var preferredStatusBarStyle: UIStatusBarStyle {
         nightMode ? .lightContent : .darkContent
@@ -38,12 +191,13 @@ private final class StudyController: UIViewController, WKNavigationDelegate, WKS
         content.add(self, name: "studyStorage")
         content.add(self, name: "shareBackup")
         content.add(self, name: "studyTheme")
+        content.add(self, name: "dockState")
 
-        // iOS 26+ (含 iOS 27) 启用液态玻璃；18 及以下不注入，保持原样
+        // iOS 26+ 由原生 UIGlassEffect 浮层接管 Dock；18 及以下不注入，保持原样
         let major = Int(UIDevice.current.systemVersion.split(separator: ".").first ?? "") ?? 0
         if major >= 26 {
             content.addUserScript(WKUserScript(
-                source: "(function(){var d=document.documentElement;if(d)d.classList.add('liquid-glass');})();",
+                source: "(function(){var d=document.documentElement;if(d){d.classList.add('native-dock');d.classList.add('liquid-glass');}})();",
                 injectionTime: .atDocumentStart,
                 forMainFrameOnly: true
             ))
@@ -77,6 +231,33 @@ private final class StudyController: UIViewController, WKNavigationDelegate, WKS
         ])
         applyTheme(dark: false)
         web.loadFileURL(html, allowingReadAccessTo: html)
+
+        if major >= 26 {
+            if #available(iOS 26.0, *) {
+                setupGlassDock(web: web)
+            }
+        }
+    }
+
+    @available(iOS 26.0, *)
+    private func setupGlassDock(web: WKWebView) {
+        let dock = NativeGlassDock { [weak web] js in
+            guard let web = web else { return }
+            web.evaluateJavaScript(js)
+        }
+        view.addSubview(dock)
+        let width = dock.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -24)
+        width.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            width,
+            dock.widthAnchor.constraint(lessThanOrEqualToConstant: 560),
+            dock.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            dock.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -10),
+            dock.heightAnchor.constraint(equalToConstant: 64)
+        ])
+        dock.setPage("home")
+        dock.setDark(nightMode)
+        glassDock = dock
     }
 
     private func applyTheme(dark: Bool) {
@@ -84,6 +265,9 @@ private final class StudyController: UIViewController, WKNavigationDelegate, WKS
         view.backgroundColor = dark
             ? UIColor(red: 28 / 255, green: 37 / 255, blue: 34 / 255, alpha: 1)
             : UIColor(red: 247 / 255, green: 244 / 255, blue: 235 / 255, alpha: 1)
+        if #available(iOS 26.0, *) {
+            glassDock?.setDark(dark)
+        }
         setNeedsStatusBarAppearanceUpdate()
     }
 
@@ -126,6 +310,10 @@ private final class StudyController: UIViewController, WKNavigationDelegate, WKS
             defaults.set(body, forKey: storageKey)
         case "shareBackup":
             shareBackup(body)
+        case "dockState":
+            if #available(iOS 26.0, *) {
+                glassDock?.setPage(body)
+            }
         default:
             break
         }

@@ -16,13 +16,19 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@v4
 
-      - name: Select latest Xcode
+      - name: Select Xcode 26 (required for UIGlassEffect)
         run: |
-          BEST=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)
+          echo "=== 可用 Xcode ==="
+          ls -d /Applications/Xcode*.app 2>/dev/null
+          # 优先选 Xcode 26.x（含 iOS 26 SDK，UIGlassEffect 必需），否则退回最新
+          BEST=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$BEST" ]; then BEST=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1); fi
           echo "选用: $BEST"
           if [ -n "$BEST" ]; then sudo xcode-select -s "$BEST/Contents/Developer"; fi
           sw_vers
           xcodebuild -version
+          echo "=== iOS SDK 版本（需 >= 26.0）==="
+          xcrun --sdk iphoneos --show-sdk-version
 
       - name: Build unsigned (iPhone + iPad)
         run: |

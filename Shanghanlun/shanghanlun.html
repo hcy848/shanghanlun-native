@@ -290,6 +290,8 @@ html.liquid-glass .mast {
 html.liquid-glass[data-theme="dark"] .mast {
   background:rgba(21,21,21,.5);
 }
+/* === 原生液态玻璃接管：iOS26+ 隐藏 HTML Dock，保留占位高度，由原生 UIGlassEffect 浮层接管交互 === */
+html.native-dock #dock {opacity:0;pointer-events:none}
 </style>
 </head>
 <body>
@@ -652,6 +654,7 @@ html.liquid-glass[data-theme="dark"] .mast {
     el('home-button').setAttribute('aria-label',page === 'home' ? '伤寒论题册首页' : '返回题册首页');
     el('wordmark-label').textContent = page === 'home' ? '随身题册' : '返回首页';
     syncDockHeight();
+    try { if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.dockState) window.webkit.messageHandlers.dockState.postMessage(page); } catch(e) {}
     focusWithoutScroll(el(headingId));
     window.scrollTo(0,0);
   }
